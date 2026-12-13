@@ -1,5 +1,7 @@
 # Fangtagebuch – Web-App fürs iPhone
 
+> Die echte iPhone-App (Expo) liegt im Ordner [`app/`](app/README.md). Diese Seite beschreibt die Web-App.
+
 Die App läuft im Safari-Browser und wird wie eine normale App auf den Home-Bildschirm gelegt.
 Kein Mac, kein App Store, keine Kosten.
 

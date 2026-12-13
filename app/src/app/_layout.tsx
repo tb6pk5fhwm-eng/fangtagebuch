@@ -1,0 +1,35 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import Stack from 'expo-router/stack';
+import { StatusBar } from 'expo-status-bar';
+import { fehlendesWetterNachladen } from '../lib/wetter';
+import { FARBEN } from '../lib/typen';
+
+export default function RootLayout() {
+  useEffect(() => {
+    // Beim Start und jedes Mal, wenn die App wieder geöffnet wird, fehlendes Wetter nachladen
+    fehlendesWetterNachladen();
+    const abo = AppState.addEventListener('change', (zustand) => {
+      if (zustand === 'active') fehlendesWetterNachladen();
+    });
+    return () => abo.remove();
+  }, []);
+
+  return (
+    <>
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: FARBEN.blau },
+          headerTintColor: '#fff',
+          contentStyle: { backgroundColor: FARBEN.hintergrund },
+          headerBackTitle: 'Zurück',
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="neu" options={{ title: 'Neuer Fang', presentation: 'modal' }} />
+        <Stack.Screen name="fang/[id]" options={{ title: 'Fang' }} />
+      </Stack>
+    </>
+  );
+}
