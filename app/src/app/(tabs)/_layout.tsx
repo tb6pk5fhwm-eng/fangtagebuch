@@ -31,6 +31,7 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen name="karte" options={{ title: 'Karte', tabBarIcon: () => <Symbol zeichen="🗺️" /> }} />
+      <Tabs.Screen name="mond" options={{ title: 'Mondkalender', tabBarLabel: 'Mond', tabBarIcon: () => <Symbol zeichen="🌙" /> }} />
       <Tabs.Screen name="mehr" options={{ title: 'Mehr', tabBarIcon: () => <Symbol zeichen="⚙️" /> }} />
     </Tabs>
   );
