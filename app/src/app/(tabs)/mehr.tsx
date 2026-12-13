@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, Text } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
-import { useFaenge } from '../../lib/speicher';
+import { useFaenge, useSchneidertage } from '../../lib/speicher';
+import { fangquote, imJahr, prozent, quoteProGewaesser } from '../../lib/statistik';
 import { sicherungExportieren, sicherungImportieren } from '../../lib/sicherung';
-import { zahl, type Fang } from '../../lib/typen';
+import { FARBEN, zahl, type Fang } from '../../lib/typen';
 import { Box, Hinweis, Knopf, Zeile } from '../../components/Ui';
 
 function haeufigste(faenge: Fang[], feld: 'fischart' | 'koeder', anzahl = 5) {
@@ -17,6 +18,11 @@ function haeufigste(faenge: Fang[], feld: 'fischart' | 'koeder', anzahl = 5) {
 
 export default function Mehr() {
   const faenge = useFaenge();
+  const schneider = useSchneidertage();
+  const jahr = new Date().getFullYear();
+  const gesamt = fangquote(faenge, schneider);
+  const diesesJahr = fangquote(imJahr(faenge, jahr), imJahr(schneider, jahr));
+  const gewaesser = quoteProGewaesser(faenge, schneider).filter((g) => g.angeltage > 0).slice(0, 6);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
 
   const rekorde = new Map<string, Fang>();
@@ -45,6 +51,29 @@ export default function Mehr() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 12 }}>
+      <Box titel="Fangquote">
+        <View style={{ flexDirection: 'row', marginVertical: 8 }}>
+          <Kachel wert={prozent(gesamt.fangquote)} text="Fangquote gesamt" gross />
+          <Kachel wert={prozent(diesesJahr.fangquote)} text={`Fangquote ${jahr}`} gross />
+        </View>
+        <View style={{ flexDirection: 'row', marginBottom: 8 }}>
+          <Kachel wert={String(gesamt.angeltage)} text="Tage am Wasser" />
+          <Kachel wert={String(gesamt.tageMitFang)} text="Tage mit Fang" />
+          <Kachel wert={String(gesamt.schneidertage)} text="Schneidertage" />
+        </View>
+        <Zeile erste titel="Fische pro Angeltag" wert={gesamt.fischeProAngeltag != null ? zahl(gesamt.fischeProAngeltag, 1) : null} />
+        <Zeile titel={`Tage am Wasser ${jahr}`} wert={diesesJahr.angeltage} />
+        {gewaesser.length > 0 && (
+          <>
+            <Hinweis>Fangquote nach Gewässer</Hinweis>
+            {gewaesser.map((g, i) => (
+              <Zeile key={g.name} erste={i === 0} titel={g.name} wert={`${prozent(g.fangquote)} (${g.tageMitFang} von ${g.angeltage} Tagen)`} />
+            ))}
+          </>
+        )}
+        <Hinweis>Ein Angeltag zählt einmal, egal wie viele Fische du an dem Tag gefangen hast. Schneidertage trägst du über das ＋ in der Fangliste ein.</Hinweis>
+      </Box>
+
       <Box titel="Statistik">
         <Zeile erste titel="Fänge gesamt" wert={faenge.length} />
         <Zeile titel="Zurückgesetzt" wert={faenge.filter((f) => f.zurueckgesetzt).length} />
@@ -79,3 +108,18 @@ export default function Mehr() {
     </ScrollView>
   );
 }
+
+function Kachel({ wert, text, gross }: { wert: string; text: string; gross?: boolean }) {
+  return (
+    <View style={k.kachel}>
+      <Text style={[k.wert, gross && { fontSize: 30 }]}>{wert}</Text>
+      <Text style={k.text}>{text}</Text>
+    </View>
+  );
+}
+
+const k = StyleSheet.create({
+  kachel: { flex: 1, alignItems: 'center', paddingVertical: 6 },
+  wert: { fontSize: 22, fontWeight: '700', color: FARBEN.blau },
+  text: { fontSize: 12, color: FARBEN.grau, textAlign: 'center' },
+});

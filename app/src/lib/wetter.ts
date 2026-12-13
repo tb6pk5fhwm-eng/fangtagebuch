@@ -1,5 +1,5 @@
-import type { Fang, Wetter } from './typen';
-import { alleFaenge, speichereFang } from './speicher';
+import type { Fang, Schneidertag, Wetter } from './typen';
+import { alleFaenge, alleSchneidertage, speichereFang, speichereSchneidertag } from './speicher';
 
 /*
  * Wetter von Open-Meteo (https://open-meteo.com).
@@ -75,12 +75,29 @@ export async function wetterFuerFang(fang: Fang): Promise<boolean> {
   }
 }
 
+/** Holt das Wetter für einen Schneidertag und speichert es. */
+export async function wetterFuerSchneidertag(tag: Schneidertag): Promise<boolean> {
+  if (tag.lat == null || tag.lon == null) return false;
+  try {
+    const wetter = await ladeWetter(tag.lat, tag.lon, tag.datum);
+    speichereSchneidertag({ ...tag, wetter });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Lädt für alle Fänge ohne Wetter das Wetter nach (z. B. wenn am Wasser kein Netz war). */
 export async function fehlendesWetterNachladen(): Promise<number> {
   let anzahl = 0;
   for (const fang of alleFaenge()) {
     if (!fang.wetter && fang.lat != null) {
       if (await wetterFuerFang(fang)) anzahl++;
+    }
+  }
+  for (const tag of alleSchneidertage()) {
+    if (!tag.wetter && tag.lat != null) {
+      if (await wetterFuerSchneidertag(tag)) anzahl++;
     }
   }
   return anzahl;

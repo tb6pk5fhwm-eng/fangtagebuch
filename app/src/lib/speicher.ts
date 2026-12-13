@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import * as SQLite from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
-import type { Fang } from './typen';
+import type { Fang, Schneidertag } from './typen';
 
 /*
  * Lokaler Speicher: Fänge als JSON in SQLite, Fotos als JPEG-Dateien im App-Ordner.
@@ -10,6 +10,7 @@ import type { Fang } from './typen';
 
 const db = SQLite.openDatabaseSync('fangtagebuch.db');
 db.execSync(`CREATE TABLE IF NOT EXISTS faenge (id TEXT PRIMARY KEY NOT NULL, datum TEXT NOT NULL, daten TEXT NOT NULL);`);
+db.execSync(`CREATE TABLE IF NOT EXISTS schneidertage (id TEXT PRIMARY KEY NOT NULL, datum TEXT NOT NULL, daten TEXT NOT NULL);`);
 
 export const fotoOrdner = new Directory(Paths.document, 'fotos');
 if (!fotoOrdner.exists) fotoOrdner.create({ intermediates: true });
@@ -20,6 +21,7 @@ export function fotoDatei(fotoId: string): File {
 
 // --- kleiner Speicher mit Benachrichtigung, damit sich alle Ansichten aktualisieren ---
 let cache: Fang[] = laden();
+let cacheSchneider: Schneidertag[] = ladeSchneidertage();
 const zuhoerer = new Set<() => void>();
 
 function laden(): Fang[] {
@@ -27,10 +29,21 @@ function laden(): Fang[] {
   return zeilen.map((z) => JSON.parse(z.daten) as Fang);
 }
 
+function ladeSchneidertage(): Schneidertag[] {
+  const zeilen = db.getAllSync<{ daten: string }>('SELECT daten FROM schneidertage ORDER BY datum DESC');
+  return zeilen.map((z) => JSON.parse(z.daten) as Schneidertag);
+}
+
 function geaendert() {
   cache = laden();
+  cacheSchneider = ladeSchneidertage();
   zuhoerer.forEach((z) => z());
 }
+
+const abonnieren = (z: () => void) => {
+  zuhoerer.add(z);
+  return () => { zuhoerer.delete(z); };
+};
 
 export function alleFaenge(): Fang[] {
   return cache;
@@ -64,11 +77,34 @@ export function loescheFang(fang: Fang) {
 }
 
 export function useFaenge(): Fang[] {
-  return useSyncExternalStore(
-    (z) => {
-      zuhoerer.add(z);
-      return () => zuhoerer.delete(z);
-    },
-    () => cache,
-  );
+  return useSyncExternalStore(abonnieren, () => cache);
+}
+
+// --- Schneidertage ---
+
+export function alleSchneidertage(): Schneidertag[] {
+  return cacheSchneider;
+}
+
+export function speichereSchneidertag(tag: Schneidertag) {
+  db.runSync('INSERT OR REPLACE INTO schneidertage (id, datum, daten) VALUES (?, ?, ?)', tag.id, tag.datum, JSON.stringify(tag));
+  geaendert();
+}
+
+export function speichereVieleSchneidertage(tage: Schneidertag[]) {
+  db.withTransactionSync(() => {
+    for (const tag of tage) {
+      db.runSync('INSERT OR REPLACE INTO schneidertage (id, datum, daten) VALUES (?, ?, ?)', tag.id, tag.datum, JSON.stringify(tag));
+    }
+  });
+  geaendert();
+}
+
+export function loescheSchneidertag(tag: Schneidertag) {
+  db.runSync('DELETE FROM schneidertage WHERE id = ?', tag.id);
+  geaendert();
+}
+
+export function useSchneidertage(): Schneidertag[] {
+  return useSyncExternalStore(abonnieren, () => cacheSchneider);
 }

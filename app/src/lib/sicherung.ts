@@ -1,7 +1,7 @@
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
-import { alleFaenge, fotoDatei, speichereViele } from './speicher';
-import type { Fang } from './typen';
+import { alleFaenge, alleSchneidertage, fotoDatei, speichereViele, speichereVieleSchneidertage } from './speicher';
+import type { Fang, Schneidertag } from './typen';
 
 /*
  * Sicherung im selben Format wie die Web-App:
@@ -14,6 +14,7 @@ type Sicherung = {
   version: number;
   erstellt?: string;
   faenge: Fang[];
+  schneidertage?: Schneidertag[];
   fotos?: { id: string; fangId: string; daten: string }[];
 };
 
@@ -28,7 +29,9 @@ export async function sicherungExportieren() {
       }
     }
   }
-  const daten: Sicherung = { app: 'fangtagebuch', version: 1, erstellt: new Date().toISOString(), faenge, fotos };
+  const daten: Sicherung = {
+    app: 'fangtagebuch', version: 1, erstellt: new Date().toISOString(), faenge, schneidertage: alleSchneidertage(), fotos,
+  };
   const datei = new File(Paths.cache, `fangtagebuch-${new Date().toISOString().slice(0, 10)}.json`);
   if (datei.exists) datei.delete();
   datei.create();
@@ -54,6 +57,7 @@ export async function sicherungImportieren(): Promise<number | null> {
   }
   const faenge = daten.faenge.map((f) => ({ ...f, fotoIds: (f.fotoIds ?? []).map(neuerFotoName) }));
   speichereViele(faenge);
+  if (daten.schneidertage?.length) speichereVieleSchneidertage(daten.schneidertage);
   return faenge.length;
 }
 

@@ -28,6 +28,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="neu" options={{ title: 'Neuer Fang', presentation: 'modal' }} />
+        <Stack.Screen name="schneidertag" options={{ title: 'Schneidertag', presentation: 'modal' }} />
         <Stack.Screen name="fang/[id]" options={{ title: 'Fang' }} />
       </Stack>
     </>

@@ -1,7 +1,17 @@
-import { Pressable, Text } from 'react-native';
+import { ActionSheetIOS, Pressable, Text } from 'react-native';
 import Tabs from 'expo-router/js-tabs';
 import { router } from 'expo-router';
 import { FARBEN } from '../../lib/typen';
+
+function neuerEintrag() {
+  ActionSheetIOS.showActionSheetWithOptions(
+    { options: ['Fang eintragen', 'Schneidertag eintragen (kein Fang)', 'Abbrechen'], cancelButtonIndex: 2 },
+    (i) => {
+      if (i === 0) router.push('/neu');
+      if (i === 1) router.push('/schneidertag');
+    },
+  );
+}
 
 function Symbol({ zeichen }: { zeichen: string }) {
   return <Text style={{ fontSize: 22 }}>{zeichen}</Text>;
@@ -24,7 +34,7 @@ export default function TabsLayout() {
           tabBarLabel: 'Fänge',
           tabBarIcon: () => <Symbol zeichen="📋" />,
           headerRight: () => (
-            <Pressable onPress={() => router.push('/neu')} hitSlop={12} style={{ paddingHorizontal: 16 }}>
+            <Pressable onPress={neuerEintrag} hitSlop={12} style={{ paddingHorizontal: 16 }}>
               <Text style={{ color: '#fff', fontSize: 28, fontWeight: '300' }}>＋</Text>
             </Pressable>
           ),

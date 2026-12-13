@@ -29,6 +29,20 @@ export type Fang = {
   wetter: Wetter | null;
 };
 
+/** Ein Angeltag ohne Fang. Zählt für die Fangquote. */
+export type Schneidertag = {
+  id: string;
+  datum: string; // ISO-Zeit
+  gewaesser: string;
+  koeder: string;
+  methode: string;
+  stunden: number | null;
+  notiz: string;
+  lat: number | null;
+  lon: number | null;
+  wetter: Wetter | null;
+};
+
 export const FISCHARTEN = [
   'Hecht', 'Zander', 'Barsch', 'Karpfen', 'Schleie', 'Brasse', 'Rotauge', 'Aal', 'Wels',
   'Forelle', 'Bachforelle', 'Regenbogenforelle', 'Äsche', 'Döbel', 'Rapfen', 'Dorsch',
