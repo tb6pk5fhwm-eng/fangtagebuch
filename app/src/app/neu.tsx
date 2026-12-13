@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import Stack from 'expo-router/stack';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { alleFaenge, fotoDatei, speichereFang } from '../lib/speicher';
+import { alleFaenge, fotoDatei, holeFang, speichereFang } from '../lib/speicher';
 import { fotoAufnehmen, fotosWaehlen } from '../lib/fotos';
 import { wetterFuerFang } from '../lib/wetter';
 import { FARBEN, FISCHARTEN, METHODEN, neueId, type Fang } from '../lib/typen';
@@ -13,21 +14,27 @@ import { Box, Hinweis, Knopf } from '../components/Ui';
 type Standort = { lat: number; lon: number; genauigkeit: number | null };
 
 export default function NeuerFang() {
+  // Mit ?id=… wird ein vorhandener Fang bearbeitet, sonst ein neuer angelegt
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const alt = id ? holeFang(id) : undefined;
   const bisher = alleFaenge();
-  const letzter = bisher[0];
+  const letzter = alt ?? bisher[0];
+  const zahlText = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
 
-  const [fischart, setFischart] = useState('');
-  const [laenge, setLaenge] = useState('');
-  const [gewicht, setGewicht] = useState('');
+  const [fischart, setFischart] = useState(alt?.fischart ?? '');
+  const [laenge, setLaenge] = useState(zahlText(alt?.laengeCm));
+  const [gewicht, setGewicht] = useState(zahlText(alt?.gewichtGramm));
   const [koeder, setKoeder] = useState(letzter?.koeder ?? '');
   const [methode, setMethode] = useState(letzter?.methode ?? 'Spinnfischen');
   const [gewaesser, setGewaesser] = useState(letzter?.gewaesser ?? '');
-  const [notiz, setNotiz] = useState('');
-  const [zurueckgesetzt, setZurueckgesetzt] = useState(false);
-  const [datum, setDatum] = useState(new Date());
-  const [fotos, setFotos] = useState<string[]>([]);
-  const [standort, setStandort] = useState<Standort | null>(null);
-  const [standortStatus, setStandortStatus] = useState<'suche' | 'ok' | 'fehlt'>('suche');
+  const [notiz, setNotiz] = useState(alt?.notiz ?? '');
+  const [zurueckgesetzt, setZurueckgesetzt] = useState(alt?.zurueckgesetzt ?? false);
+  const [datum, setDatum] = useState(alt ? new Date(alt.datum) : new Date());
+  const [fotos, setFotos] = useState<string[]>(alt?.fotoIds ?? []);
+  const [standort, setStandort] = useState<Standort | null>(
+    alt?.lat != null && alt.lon != null ? { lat: alt.lat, lon: alt.lon, genauigkeit: null } : null,
+  );
+  const [standortStatus, setStandortStatus] = useState<'suche' | 'ok' | 'fehlt'>(alt ? (alt.lat != null ? 'ok' : 'fehlt') : 'suche');
 
   // Vorschläge: häufige Fischarten + bisher benutzte Werte
   const vorschlaege = useMemo(() => {
@@ -53,7 +60,8 @@ export default function NeuerFang() {
     }
   }
 
-  useEffect(() => { standortBestimmen(); }, []);
+  // Beim Bearbeiten den gespeicherten Standort behalten, nur bei neuen Fängen GPS abfragen
+  useEffect(() => { if (!alt) standortBestimmen(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function fotosHinzufuegen(quelle: 'kamera' | 'mediathek') {
     try {
@@ -64,10 +72,13 @@ export default function NeuerFang() {
     }
   }
 
-  function fotoEntfernen(id: string) {
-    const datei = fotoDatei(id);
-    if (datei.exists) datei.delete();
-    setFotos((alt) => alt.filter((f) => f !== id));
+  function fotoEntfernen(fotoId: string) {
+    // Fotos eines gespeicherten Fangs erst beim Speichern löschen (falls abgebrochen wird)
+    if (!alt?.fotoIds.includes(fotoId)) {
+      const datei = fotoDatei(fotoId);
+      if (datei.exists) datei.delete();
+    }
+    setFotos((vorher) => vorher.filter((f) => f !== fotoId));
   }
 
   function zahlOderNull(text: string): number | null {
@@ -81,7 +92,7 @@ export default function NeuerFang() {
       return;
     }
     const fang: Fang = {
-      id: neueId(),
+      id: alt?.id ?? neueId(),
       datum: datum.toISOString(),
       fischart: fischart.trim(),
       laengeCm: zahlOderNull(laenge),
@@ -96,14 +107,22 @@ export default function NeuerFang() {
       fotoIds: fotos,
       wetter: null,
     };
+    // Wetter behalten, wenn Zeitpunkt und Ort gleich geblieben sind, sonst neu laden
+    const gleich = alt && alt.datum === fang.datum && alt.lat === fang.lat && alt.lon === fang.lon;
+    if (gleich) fang.wetter = alt.wetter;
     speichereFang(fang);
+    alt?.fotoIds.filter((f) => !fotos.includes(f)).forEach((f) => {
+      const datei = fotoDatei(f);
+      if (datei.exists) datei.delete();
+    });
     // Wetter im Hintergrund holen; ohne Netz wird es beim nächsten Öffnen der App nachgeladen
-    wetterFuerFang(fang);
+    if (!fang.wetter) wetterFuerFang(fang);
     router.back();
   }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <Stack.Screen options={{ title: alt ? 'Fang bearbeiten' : 'Neuer Fang' }} />
       <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Box titel="Fotos">
           {fotos.length > 0 && (
@@ -182,8 +201,12 @@ export default function NeuerFang() {
           <TextInput style={[s.eingabe, { minHeight: 80 }]} value={notiz} onChangeText={setNotiz} multiline />
         </Box>
 
-        <Hinweis>Das Wetter (Temperatur, Wind, Luftdruck) wird automatisch ergänzt. Ohne Netz holt die App es später nach.</Hinweis>
-        <Knopf titel="Fang speichern" onPress={speichern} />
+        <Hinweis>
+          {alt
+            ? 'Änderst du Zeitpunkt oder Standort, wird das Wetter automatisch neu geladen.'
+            : 'Das Wetter (Temperatur, Wind, Luftdruck) wird automatisch ergänzt. Ohne Netz holt die App es später nach.'}
+        </Hinweis>
+        <Knopf titel={alt ? 'Änderungen speichern' : 'Fang speichern'} onPress={speichern} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

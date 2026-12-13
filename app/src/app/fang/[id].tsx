@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Dimensions, ScrollView, Text } from 'react-native';
+import { Alert, Dimensions, Pressable, ScrollView, Text } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import Stack from 'expo-router/stack';
@@ -41,7 +41,16 @@ export default function FangDetail() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: 40 }}>
-      <Stack.Screen options={{ title: fang.fischart || 'Fang' }} />
+      <Stack.Screen
+        options={{
+          title: fang.fischart || 'Fang',
+          headerRight: () => (
+            <Pressable onPress={() => router.push(`/neu?id=${fang.id}`)} hitSlop={12}>
+              <Text style={{ color: '#fff', fontSize: 17 }}>Bearbeiten</Text>
+            </Pressable>
+          ),
+        }}
+      />
 
       {fang.fotoIds.length > 0 && (
         <ScrollView horizontal pagingEnabled style={{ marginBottom: 12, borderRadius: 12 }}>
@@ -99,6 +108,7 @@ export default function FangDetail() {
         </Box>
       )}
 
+      <Knopf titel="Fang bearbeiten" art="zweit" onPress={() => router.push(`/neu?id=${fang.id}`)} />
       <Knopf titel="Fang löschen" art="gefahr" onPress={loeschen} />
     </ScrollView>
   );
