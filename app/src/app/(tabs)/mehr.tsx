@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useFaenge, useSchneidertage } from '../../lib/speicher';
+import { deeperImportieren, loescheTiefenkarte, useTiefenkarten } from '../../lib/tiefenkarte';
 import { fangquote, imJahr, prozent, quoteProGewaesser } from '../../lib/statistik';
 import { sicherungExportieren, sicherungImportieren } from '../../lib/sicherung';
 import { FARBEN, zahl, type Fang } from '../../lib/typen';
@@ -24,6 +25,25 @@ export default function Mehr() {
   const diesesJahr = fangquote(imJahr(faenge, jahr), imJahr(schneider, jahr));
   const gewaesser = quoteProGewaesser(faenge, schneider).filter((g) => g.angeltage > 0).slice(0, 6);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
+  const tiefenkarten = useTiefenkarten();
+
+  async function deeper() {
+    setBeschaeftigt(true);
+    try {
+      const k = await deeperImportieren();
+      if (k) Alert.alert('Tiefenkarte importiert', `${k.messpunkte.toLocaleString('de-DE')} Messpunkte, bis ${zahl(k.maxTiefe, 1)} m tief. Du siehst sie im Tab Karte.`);
+    } catch (e) {
+      Alert.alert('Import fehlgeschlagen', e instanceof Error ? e.message : String(e));
+    }
+    setBeschaeftigt(false);
+  }
+
+  function karteLoeschen(id: string, name: string) {
+    Alert.alert(`„${name}“ löschen?`, undefined, [
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: 'Löschen', style: 'destructive', onPress: () => loescheTiefenkarte(id) },
+    ]);
+  }
 
   const rekorde = new Map<string, Fang>();
   faenge.forEach((f) => {
@@ -89,6 +109,21 @@ export default function Mehr() {
             ))}
           </>
         )}
+      </Box>
+
+      <Box titel="Tiefenkarten (Fish Deeper)">
+        <Hinweis>
+          In der Fish Deeper App beim Scan auf ⋯ tippen und „Export scan data as CSV“ wählen (oder auf maps.fishdeeper.com
+          die Datei Bathymetry.csv laden). Die Datei z. B. in „Dateien“ speichern und hier importieren. Nur Scans im Boot-,
+          Futterboot- oder Ufer-Modus haben GPS-Daten.
+        </Hinweis>
+        {tiefenkarten.map((k, i) => (
+          <Pressable key={k.id} onLongPress={() => karteLoeschen(k.id, k.name)}>
+            <Zeile erste={i === 0} titel={k.name} wert={`${k.zellen.length.toLocaleString('de-DE')} Punkte · bis ${zahl(k.maxTiefe, 1)} m`} />
+          </Pressable>
+        ))}
+        {tiefenkarten.length > 0 && <Hinweis>Zum Löschen eine Karte lange gedrückt halten.</Hinweis>}
+        <Knopf titel="Deeper-Daten importieren" art="zweit" onPress={deeper} deaktiviert={beschaeftigt} />
       </Box>
 
       <Box titel="Datensicherung">

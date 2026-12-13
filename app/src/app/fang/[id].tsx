@@ -8,6 +8,7 @@ import { fotoDatei, loescheFang, useFaenge } from '../../lib/speicher';
 import { beaufort, trendText, wetterFuerFang, windrichtung } from '../../lib/wetter';
 import { datumText, zahl } from '../../lib/typen';
 import { bissIndex, mondphase } from '../../lib/mond';
+import { tiefeAn, useTiefenkarten } from '../../lib/tiefenkarte';
 import { Box, Hinweis, Knopf, Zeile } from '../../components/Ui';
 
 const breite = Dimensions.get('window').width - 24;
@@ -15,12 +16,14 @@ const breite = Dimensions.get('window').width - 24;
 export default function FangDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const fang = useFaenge().find((f) => f.id === id);
+  const tiefenkarten = useTiefenkarten();
   const [laedt, setLaedt] = useState(false);
   const [fehler, setFehler] = useState(false);
 
   if (!fang) return <Hinweis>Fang nicht gefunden.</Hinweis>;
   const w = fang.wetter;
   const mond = mondphase(new Date(fang.datum));
+  const tiefe = fang.lat != null && fang.lon != null ? tiefeAn(tiefenkarten, fang.lat, fang.lon) : null;
 
   async function wetterLaden() {
     if (!fang) return;
@@ -56,6 +59,7 @@ export default function FangDetail() {
         <Zeile titel="Methode" wert={fang.methode} />
         <Zeile titel="Gewässer" wert={fang.gewaesser} />
         <Zeile titel="Zeitpunkt" wert={datumText(fang.datum)} />
+        {tiefe && <Zeile titel="Wassertiefe (Deeper)" wert={`ca. ${zahl(tiefe.tiefe, 1)} m`} />}
         <Zeile titel="Mondphase" wert={`${mond.symbol} ${mond.name} (Biss-Index: ${bissIndex(mond).text})`} />
         <Zeile titel="Zurückgesetzt" wert={fang.zurueckgesetzt ? 'Ja' : 'Nein'} />
         {fang.notiz ? <Text style={{ fontSize: 16, marginVertical: 8 }}>{fang.notiz}</Text> : null}
