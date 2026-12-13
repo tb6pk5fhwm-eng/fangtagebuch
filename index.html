@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fangtagebuch</title>
+  <meta name="theme-color" content="#0f4c5c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Fangtagebuch">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <button id="zurueck" class="kopfknopf" hidden aria-label="Zurück">‹ Zurück</button>
+    <h1 id="titel">Fangtagebuch</h1>
+    <button id="neu" class="kopfknopf rechts" aria-label="Neuer Fang">＋</button>
+  </header>
+
+  <main>
+    <!-- Liste -->
+    <section id="ansicht-liste" class="ansicht">
+      <div id="leer" class="leer" hidden>
+        <div class="leer-icon">🎣</div>
+        <p><strong>Noch keine Fänge</strong></p>
+        <p>Tippe oben auf ＋, um deinen ersten Fang einzutragen.</p>
+      </div>
+      <ul id="fangliste" class="liste"></ul>
+    </section>
+
+    <!-- Erfassen -->
+    <section id="ansicht-erfassen" class="ansicht" hidden>
+      <form id="fangformular">
+        <fieldset>
+          <legend>Fotos</legend>
+          <div id="fotovorschau" class="fotoreihe"></div>
+          <label class="knopf zweit">
+            📷 Foto aufnehmen oder wählen
+            <input id="fotoeingabe" type="file" accept="image/*" multiple hidden>
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Fisch</legend>
+          <label>Fischart
+            <input name="fischart" list="fischarten" required placeholder="z. B. Hecht">
+          </label>
+          <datalist id="fischarten"></datalist>
+          <div class="zwei">
+            <label>Länge (cm)<input name="laengeCm" type="number" inputmode="decimal" step="0.1" min="0"></label>
+            <label>Gewicht (g)<input name="gewichtGramm" type="number" inputmode="decimal" step="1" min="0"></label>
+          </div>
+          <label class="schalter"><input name="zurueckgesetzt" type="checkbox"> Zurückgesetzt</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Angeln</legend>
+          <label>Köder<input name="koeder" list="koederliste" placeholder="z. B. Gummifisch 12 cm"></label>
+          <datalist id="koederliste"></datalist>
+          <label>Methode
+            <select name="methode"></select>
+          </label>
+          <label>Gewässer<input name="gewaesser" list="gewaesserliste"></label>
+          <datalist id="gewaesserliste"></datalist>
+          <label>Zeitpunkt<input name="datum" type="datetime-local" required></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Standort</legend>
+          <p id="standorttext" class="hinweis">Suche GPS …</p>
+          <button type="button" id="standortneu" class="knopf zweit">📍 Standort neu bestimmen</button>
+        </fieldset>
+
+        <fieldset>
+          <legend>Notiz</legend>
+          <textarea name="notiz" rows="3"></textarea>
+        </fieldset>
+
+        <p class="hinweis">Das Wetter (Temperatur, Wind, Luftdruck) wird automatisch ergänzt. Ohne Netz holt die App es später nach.</p>
+        <button type="submit" class="knopf">Fang speichern</button>
+      </form>
+    </section>
+
+    <!-- Detail -->
+    <section id="ansicht-detail" class="ansicht" hidden></section>
+
+    <!-- Karte -->
+    <section id="ansicht-karte" class="ansicht" hidden>
+      <div id="karte"></div>
+    </section>
+
+    <!-- Mehr -->
+    <section id="ansicht-mehr" class="ansicht" hidden>
+      <div class="karte-box">
+        <h2>Datensicherung</h2>
+        <p class="hinweis">Deine Fänge sind nur auf diesem iPhone gespeichert. Sichere sie regelmäßig, z. B. in iCloud Drive.</p>
+        <button id="export" class="knopf">Sicherung exportieren</button>
+        <label class="knopf zweit">Sicherung importieren
+          <input id="import" type="file" accept="application/json,.json" hidden>
+        </label>
+      </div>
+      <div class="karte-box">
+        <h2>Statistik</h2>
+        <div id="statistik"></div>
+      </div>
+      <div class="karte-box">
+        <h2>Über</h2>
+        <p class="hinweis">Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Karte: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende.</p>
+        <p class="hinweis" id="version"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-tab="liste" class="aktiv"><span>📋</span>Fänge</button>
+    <button data-tab="karte"><span>🗺️</span>Karte</button>
+    <button data-tab="mehr"><span>⚙️</span>Mehr</button>
+  </nav>
+
+  <div id="meldung" class="meldung" hidden></div>
+
+  <script src="lib/leaflet/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
