@@ -14,7 +14,8 @@ export default function Heute() {
   const [versatz, setVersatz] = useState(0); // Tage ab heute
   const [ort, setOrt] = useState<{ lat: number; lon: number; quelle: string } | null>(null);
   const [offen, setOffen] = useState<string | null>(null);
-  const land = BUNDESLAENDER.find((l) => l.name === useEinstellung('bundesland'));
+  const bundesland = useEinstellung('bundesland');
+  const land = BUNDESLAENDER.find((l) => l.name === bundesland);
 
   // Ort: aktueller Standort, sonst letzter Fang, sonst Mitte Deutschlands
   useEffect(() => {
