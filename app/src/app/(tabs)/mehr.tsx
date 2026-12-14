@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
-import { useFaenge, useSchneidertage } from '../../lib/speicher';
+import { useEinstellung, useFaenge, useSchneidertage } from '../../lib/speicher';
+import { SCHONZEITEN_STAND } from '../../lib/schonzeiten';
 import { deeperImportieren, loescheTiefenkarte, useTiefenkarten } from '../../lib/tiefenkarte';
 import { fangquote, imJahr, prozent, quoteProGewaesser } from '../../lib/statistik';
-import { sicherungExportieren, sicherungImportieren } from '../../lib/sicherung';
+import { autoSicherungen, autoSicherungEinspielen, autoSicherungTeilen, sicherungExportieren, sicherungImportieren, type AutoSicherung } from '../../lib/sicherung';
 import { FARBEN, zahl, type Fang } from '../../lib/typen';
 import { Box, Hinweis, Knopf, Zeile } from '../../components/Ui';
 
@@ -26,6 +28,31 @@ export default function Mehr() {
   const gewaesser = quoteProGewaesser(faenge, schneider).filter((g) => g.angeltage > 0).slice(0, 6);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   const tiefenkarten = useTiefenkarten();
+  const bundesland = useEinstellung('bundesland');
+  const [autos, setAutos] = useState<AutoSicherung[]>([]);
+  useFocusEffect(useCallback(() => { setAutos(autoSicherungen()); }, []));
+
+  function wiederherstellen() {
+    if (autos.length === 0) return;
+    Alert.alert(
+      'Automatische Sicherung einspielen',
+      'Welche Sicherung? Vorhandene Fänge bleiben erhalten, fehlende kommen dazu.',
+      [
+        ...autos.slice(0, 3).map((a) => ({
+          text: new Date(a.datum).toLocaleDateString('de-DE'),
+          onPress: async () => {
+            try {
+              const n = await autoSicherungEinspielen(a);
+              Alert.alert('Fertig', `${n} Fänge aus der Sicherung vom ${new Date(a.datum).toLocaleDateString('de-DE')} eingespielt.`);
+            } catch (e) {
+              Alert.alert('Fehlgeschlagen', e instanceof Error ? e.message : String(e));
+            }
+          },
+        })),
+        { text: 'Abbrechen', style: 'cancel' as const },
+      ],
+    );
+  }
 
   async function deeper() {
     setBeschaeftigt(true);
@@ -111,6 +138,12 @@ export default function Mehr() {
         )}
       </Box>
 
+      <Box titel="Schonzeiten & Mindestmaße">
+        <Zeile erste titel="Bundesland" wert={bundesland ?? 'noch nicht gewählt'} />
+        <Zeile titel="Stand der Daten" wert={SCHONZEITEN_STAND} />
+        <Knopf titel="Schonzeiten anzeigen" art="zweit" onPress={() => router.push('/schonzeiten')} />
+      </Box>
+
       <Box titel="Tiefenkarten (Fish Deeper)">
         <Hinweis>
           In der Fish Deeper App beim Scan auf ⋯ tippen und „Export scan data as CSV“ wählen (oder auf maps.fishdeeper.com
@@ -127,7 +160,22 @@ export default function Mehr() {
       </Box>
 
       <Box titel="Datensicherung">
-        <Hinweis>Deine Fänge sind nur auf diesem iPhone gespeichert. Sichere sie regelmäßig, z. B. in iCloud Drive. Sicherungen aus der Web-App kannst du hier importieren.</Hinweis>
+        <Zeile
+          erste
+          titel="Automatisch, täglich"
+          wert={autos[0] ? `zuletzt ${new Date(autos[0].datum).toLocaleDateString('de-DE')}` : 'noch keine'}
+        />
+        <Hinweis>
+          Die App sichert sich einmal am Tag beim Öffnen selbst und behält die letzten 7 Sicherungen. Diese liegen auf dem
+          iPhone. Damit nichts verloren geht, wenn das iPhone kaputtgeht, teile ab und zu eine Sicherung nach iCloud Drive.
+        </Hinweis>
+        {autos[0] && (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Knopf titel="Letzte teilen" art="zweit" onPress={() => autoSicherungTeilen(autos[0])} /></View>
+            <View style={{ flex: 1 }}><Knopf titel="Wiederherstellen" art="zweit" onPress={wiederherstellen} /></View>
+          </View>
+        )}
+        <Hinweis>Manuell: Sicherung als Datei speichern oder eine Datei (auch aus der Web-App) einspielen.</Hinweis>
         <Knopf titel="Sicherung exportieren" onPress={exportieren} deaktiviert={beschaeftigt} />
         <Knopf titel="Sicherung importieren" art="zweit" onPress={importieren} deaktiviert={beschaeftigt} />
       </Box>

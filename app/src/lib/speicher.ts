@@ -10,6 +10,7 @@ import type { Fang, Schneidertag } from './typen';
 
 const db = SQLite.openDatabaseSync('fangtagebuch.db');
 db.execSync(`CREATE TABLE IF NOT EXISTS faenge (id TEXT PRIMARY KEY NOT NULL, datum TEXT NOT NULL, daten TEXT NOT NULL);`);
+db.execSync(`CREATE TABLE IF NOT EXISTS einstellungen (schluessel TEXT PRIMARY KEY NOT NULL, wert TEXT NOT NULL);`);
 db.execSync(`CREATE TABLE IF NOT EXISTS schneidertage (id TEXT PRIMARY KEY NOT NULL, datum TEXT NOT NULL, daten TEXT NOT NULL);`);
 
 export const fotoOrdner = new Directory(Paths.document, 'fotos');
@@ -107,4 +108,24 @@ export function loescheSchneidertag(tag: Schneidertag) {
 
 export function useSchneidertage(): Schneidertag[] {
   return useSyncExternalStore(abonnieren, () => cacheSchneider);
+}
+
+// --- Einstellungen (z. B. Bundesland) ---
+
+let cacheEinstellungen: Record<string, string> = Object.fromEntries(
+  db.getAllSync<{ schluessel: string; wert: string }>('SELECT schluessel, wert FROM einstellungen').map((z) => [z.schluessel, z.wert]),
+);
+
+export function einstellung(schluessel: string): string | null {
+  return cacheEinstellungen[schluessel] ?? null;
+}
+
+export function setzeEinstellung(schluessel: string, wert: string) {
+  db.runSync('INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES (?, ?)', schluessel, wert);
+  cacheEinstellungen = { ...cacheEinstellungen, [schluessel]: wert };
+  zuhoerer.forEach((z) => z());
+}
+
+export function useEinstellung(schluessel: string): string | null {
+  return useSyncExternalStore(abonnieren, () => cacheEinstellungen[schluessel] ?? null);
 }

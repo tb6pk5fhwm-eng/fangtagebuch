@@ -5,7 +5,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import Stack from 'expo-router/stack';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { alleFaenge, fotoDatei, holeFang, speichereFang } from '../lib/speicher';
+import { alleFaenge, einstellung, fotoDatei, holeFang, speichereFang } from '../lib/speicher';
+import { BUNDESLAENDER, pruefeFang } from '../lib/schonzeiten';
 import { fotoAufnehmen, fotosWaehlen } from '../lib/fotos';
 import { wetterFuerFang } from '../lib/wetter';
 import { FARBEN, FISCHARTEN, METHODEN, neueId, type Fang } from '../lib/typen';
@@ -86,9 +87,23 @@ export default function NeuerFang() {
     return Number.isFinite(n) ? n : null;
   }
 
-  function speichern() {
+  function speichern(geprueft = false) {
     if (!fischart.trim()) {
       Alert.alert('Fischart fehlt', 'Bitte gib mindestens die Fischart an.');
+      return;
+    }
+    // Schonzeit und Mindestmaß prüfen (wenn ein Bundesland gewählt ist)
+    const land = BUNDESLAENDER.find((l) => l.name === einstellung('bundesland'));
+    const warnungen = !geprueft && land ? pruefeFang(land, fischart.trim(), datum, zahlOderNull(laenge)) : [];
+    if (warnungen.length) {
+      Alert.alert(
+        'Achtung',
+        `${warnungen.join('\n')}\n\n${zurueckgesetzt ? 'Gut, dass du ihn zurückgesetzt hast.' : 'Der Fisch muss schonend zurückgesetzt werden.'}`,
+        [
+          { text: 'Zurück', style: 'cancel' },
+          { text: 'Trotzdem speichern', onPress: () => speichern(true) },
+        ],
+      );
       return;
     }
     const fang: Fang = {
@@ -206,7 +221,7 @@ export default function NeuerFang() {
             ? 'Änderst du Zeitpunkt oder Standort, wird das Wetter automatisch neu geladen.'
             : 'Das Wetter (Temperatur, Wind, Luftdruck) wird automatisch ergänzt. Ohne Netz holt die App es später nach.'}
         </Hinweis>
-        <Knopf titel={alt ? 'Änderungen speichern' : 'Fang speichern'} onPress={speichern} />
+        <Knopf titel={alt ? 'Änderungen speichern' : 'Fang speichern'} onPress={() => speichern()} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

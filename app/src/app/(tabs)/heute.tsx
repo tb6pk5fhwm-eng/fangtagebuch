@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
-import { useFaenge } from '../../lib/speicher';
+import { useEinstellung, useFaenge } from '../../lib/speicher';
+import { BUNDESLAENDER, inSchonzeit, regelFuer, type Land } from '../../lib/schonzeiten';
 import { tagesprognose, uhrzeit, type ArtPrognose } from '../../lib/prognose';
 import { FARBEN, zahl } from '../../lib/typen';
 import { Box, Hinweis, Zeile } from '../../components/Ui';
@@ -13,6 +14,7 @@ export default function Heute() {
   const [versatz, setVersatz] = useState(0); // Tage ab heute
   const [ort, setOrt] = useState<{ lat: number; lon: number; quelle: string } | null>(null);
   const [offen, setOffen] = useState<string | null>(null);
+  const land = BUNDESLAENDER.find((l) => l.name === useEinstellung('bundesland'));
 
   // Ort: aktueller Standort, sonst letzter Fang, sonst Mitte Deutschlands
   useEffect(() => {
@@ -69,7 +71,7 @@ export default function Heute() {
 
       <Text style={s.ueberschrift}>Beste Chancen</Text>
       {p.arten.map((a) => (
-        <ArtKarte key={a.fischart} art={a} offen={offen === a.fischart} onPress={() => setOffen(offen === a.fischart ? null : a.fischart)} />
+        <ArtKarte key={a.fischart} art={a} land={land} datum={datum} offen={offen === a.fischart} onPress={() => setOffen(offen === a.fischart ? null : a.fischart)} />
       ))}
 
       <Hinweis>
@@ -81,12 +83,19 @@ export default function Heute() {
   );
 }
 
-function ArtKarte({ art, offen, onPress }: { art: ArtPrognose; offen: boolean; onPress: () => void }) {
+function ArtKarte({ art, land, datum, offen, onPress }: {
+  art: ArtPrognose; land?: Land; datum: Date; offen: boolean; onPress: () => void;
+}) {
+  const regel = land ? regelFuer(land, art.fischart) : undefined;
+  const geschont = regel ? inSchonzeit(regel, datum) : false;
   const farbe = art.sterne >= 4 ? '#1a7f37' : art.sterne >= 3 ? '#56a845' : art.sterne >= 2 ? '#d4a017' : '#c0504d';
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.karte, pressed && { opacity: 0.8 }]}>
       <View style={s.karteKopf}>
-        <Text style={s.art}>{art.fischart}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+          <Text style={s.art}>{art.fischart}</Text>
+          {geschont && <Text style={s.schonzeit}>Schonzeit</Text>}
+        </View>
         <Text style={[s.sterne, { color: farbe }]}>{'★'.repeat(art.sterne)}<Text style={{ color: FARBEN.rand }}>{'★'.repeat(5 - art.sterne)}</Text></Text>
       </View>
       <View style={s.zeiten}>
@@ -104,6 +113,11 @@ function ArtKarte({ art, offen, onPress }: { art: ArtPrognose; offen: boolean; o
       {offen && (
         <View style={{ marginTop: 6 }}>
           <Text style={s.tipp}>{art.tipp}</Text>
+          {regel && (
+            <Text style={s.klein}>
+              {land?.name}: Mindestmaß {regel.mass ?? '–'}, Schonzeit {regel.schonzeit ?? 'keine'}
+            </Text>
+          )}
           {art.zeiten.length > 0 && <Text style={s.klein}>{art.zeiten.map((z) => z.fenster).join(', ')}</Text>}
           {art.eigeneFaenge > 0 && (
             <Text style={s.klein}>Deine Fänge in dieser Jahreszeit: {zahl(art.eigeneFaenge)}</Text>
@@ -123,6 +137,10 @@ const s = StyleSheet.create({
   karte: { backgroundColor: FARBEN.flaeche, borderRadius: 12, padding: 12, marginBottom: 8 },
   karteKopf: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   art: { fontSize: 17, fontWeight: '600' },
+  schonzeit: {
+    fontSize: 11, color: '#fff', backgroundColor: FARBEN.rot, borderRadius: 6, overflow: 'hidden',
+    paddingHorizontal: 5, paddingVertical: 1,
+  },
   sterne: { fontSize: 16 },
   zeiten: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   zeitChip: { backgroundColor: FARBEN.hell, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },

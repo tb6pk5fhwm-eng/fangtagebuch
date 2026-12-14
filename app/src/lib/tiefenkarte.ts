@@ -218,11 +218,17 @@ export function tiefeAn(alle: Tiefenkarte[], lat: number, lon: number, radiusMet
   return beste ? { tiefe: beste[2], temp: beste[3] } : null;
 }
 
-/** Farbe nach Tiefe: flach = hellblau, tief = dunkelblau */
-export function tiefenFarbe(tiefe: number, maxTiefe: number, alpha = 0.75): string {
+/** Farbe nach Tiefe: flach = gelb, mittel = orange, tief = rot */
+export function tiefenFarbe(tiefe: number, maxTiefe: number, alpha = 0.7): string {
   const t = Math.max(0, Math.min(1, tiefe / Math.max(1, maxTiefe)));
-  const von = [198, 240, 255];
-  const bis = [8, 48, 107];
-  const c = von.map((v, i) => Math.round(v + (bis[i] - v) * t));
+  const stufen = [
+    [255, 235, 59], // gelb
+    [255, 152, 0], // orange
+    [211, 47, 47], // rot
+  ];
+  const pos = t * (stufen.length - 1);
+  const i = Math.min(stufen.length - 2, Math.floor(pos));
+  const f = pos - i;
+  const c = stufen[i].map((v, k) => Math.round(v + (stufen[i + 1][k] - v) * f));
   return `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
 }
