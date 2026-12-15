@@ -1,8 +1,11 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
-import { useEinstellung, useFaenge, useSchneidertage } from '../../lib/speicher';
+import { setzeEinstellung, useEinstellung, useFaenge, usePlaetze, useSchneidertage } from '../../lib/speicher';
+import { ERINNERUNG_UHRZEIT, erinnerungArten, erinnerungenPlanen, erlaubnisAnfragen, setzeErinnerungArten } from '../../lib/erinnerung';
+import { PROGNOSE_FISCHE } from '../../lib/prognose';
+import { platzStatistik } from '../../lib/plaetze';
 import { SCHONZEITEN_STAND } from '../../lib/schonzeiten';
 import { deeperImportieren, loescheTiefenkarte, useTiefenkarten } from '../../lib/tiefenkarte';
 import { fangquote, imJahr, prozent, quoteProGewaesser } from '../../lib/statistik';
@@ -30,6 +33,33 @@ export default function Mehr() {
   const tiefenkarten = useTiefenkarten();
   const bundesland = useEinstellung('bundesland');
   const [autos, setAutos] = useState<AutoSicherung[]>([]);
+  const plaetze = usePlaetze();
+  const erinnerung = useEinstellung('erinnerung') === 'an';
+  useEinstellung('erinnerungArten'); // neu zeichnen, wenn sich die Auswahl ändert
+  const [geplant, setGeplant] = useState<number | null>(null);
+
+  async function planen() {
+    try { setGeplant(await erinnerungenPlanen()); } catch { setGeplant(null); }
+  }
+
+  async function erinnerungUmschalten(an: boolean) {
+    if (an && !(await erlaubnisAnfragen())) {
+      Alert.alert(
+        'Mitteilungen sind aus',
+        'Bitte erlaube Mitteilungen für diese App in den iPhone-Einstellungen.',
+        [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Einstellungen', onPress: () => Linking.openSettings() }],
+      );
+      return;
+    }
+    setzeEinstellung('erinnerung', an ? 'an' : 'aus');
+    await planen();
+  }
+
+  function artUmschalten(art: string) {
+    const jetzt = erinnerungArten();
+    setzeErinnerungArten(jetzt.includes(art) ? jetzt.filter((a) => a !== art) : [...jetzt, art]);
+    planen();
+  }
   useFocusEffect(useCallback(() => { setAutos(autoSicherungen()); }, []));
 
   function wiederherstellen() {
@@ -138,6 +168,50 @@ export default function Mehr() {
         )}
       </Box>
 
+      <Knopf titel="📊 Erfolgsauswertung öffnen" onPress={() => router.push('/auswertung')} />
+
+      <Box titel="Angelplätze" style={{ marginTop: 6 }}>
+        {plaetze.length === 0 && (
+          <Hinweis>Noch keine Plätze. Im Tab Karte den Finger lange auf eine Stelle drücken, um einen Angelplatz zu speichern.</Hinweis>
+        )}
+        {plaetze.map((p, i) => {
+          const st = platzStatistik(p, plaetze, faenge, schneider);
+          return (
+            <Pressable key={p.id} onPress={() => router.push(`/platz/${p.id}`)}>
+              <Zeile erste={i === 0} titel={`📍 ${p.name}`} wert={`${st.faenge.length} Fänge · ${prozent(st.quote.fangquote)} ›`} />
+            </Pressable>
+          );
+        })}
+      </Box>
+
+      <Box titel="Beißtag-Erinnerung">
+        <View style={s.schalterZeile}>
+          <Text style={{ fontSize: 16, flex: 1 }}>Am Vorabend um {ERINNERUNG_UHRZEIT} Uhr erinnern</Text>
+          <Switch value={erinnerung} onValueChange={erinnerungUmschalten} />
+        </View>
+        {erinnerung && (
+          <>
+            <Hinweis>Für diese Fischarten (antippen zum Wählen):</Hinweis>
+            <View style={s.chips}>
+              {PROGNOSE_FISCHE.map((a) => {
+                const aktiv = erinnerungArten().includes(a);
+                return (
+                  <Pressable key={a} onPress={() => artUmschalten(a)} style={[s.chip, aktiv && s.chipAktiv]}>
+                    <Text style={[s.chipText, aktiv && { color: '#fff' }]}>{a}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {geplant != null && <Hinweis>Zurzeit {geplant === 1 ? '1 Erinnerung' : `${geplant} Erinnerungen`} für die nächsten 7 Tage geplant.</Hinweis>}
+          </>
+        )}
+        <Hinweis>
+          Du bekommst eine Mitteilung, wenn ein Tag mindestens 4 Sterne hat (Jahreszeit, Mond, deine Fangzeiten und
+          Wetter). Arten in der Schonzeit werden übersprungen. Die App plant die Erinnerungen jedes Mal neu, wenn du sie
+          öffnest, also mindestens einmal pro Woche öffnen.
+        </Hinweis>
+      </Box>
+
       <Box titel="Schonzeiten & Mindestmaße">
         <Zeile erste titel="Bundesland" wert={bundesland ?? 'noch nicht gewählt'} />
         <Zeile titel="Stand der Daten" wert={SCHONZEITEN_STAND} />
@@ -200,6 +274,14 @@ function Kachel({ wert, text, gross }: { wert: string; text: string; gross?: boo
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  schalterZeile: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, gap: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 4 },
+  chip: { backgroundColor: FARBEN.hell, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
+  chipAktiv: { backgroundColor: FARBEN.blau },
+  chipText: { fontSize: 14, color: FARBEN.blau },
+});
 
 const k = StyleSheet.create({
   kachel: { flex: 1, alignItems: 'center', paddingVertical: 6 },

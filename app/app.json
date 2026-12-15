@@ -42,7 +42,8 @@
           "cameraPermission": "Die Kamera wird für Fangfotos genutzt.",
           "photosPermission": "Fotos aus deiner Mediathek können einem Fang hinzugefügt werden."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "scheme": "fangtagebuch"
   }

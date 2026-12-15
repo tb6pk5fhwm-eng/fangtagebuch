@@ -4,6 +4,7 @@ import Stack from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { fehlendesWetterNachladen } from '../lib/wetter';
 import { autoSicherung } from '../lib/sicherung';
+import { erinnerungenPlanen } from '../lib/erinnerung';
 import { FARBEN } from '../lib/typen';
 
 export default function RootLayout() {
@@ -13,6 +14,7 @@ export default function RootLayout() {
     const beimOeffnen = () => {
       fehlendesWetterNachladen();
       autoSicherung().catch(() => { /* nächstes Mal erneut versuchen */ });
+      erinnerungenPlanen().catch(() => { /* z. B. kein Netz, nächstes Mal erneut */ });
     };
     beimOeffnen();
     const abo = AppState.addEventListener('change', (zustand) => {
@@ -37,6 +39,8 @@ export default function RootLayout() {
         <Stack.Screen name="schneidertag" options={{ title: 'Schneidertag', presentation: 'modal' }} />
         <Stack.Screen name="schonzeiten" options={{ title: 'Schonzeiten & Mindestmaße' }} />
         <Stack.Screen name="fang/[id]" options={{ title: 'Fang' }} />
+        <Stack.Screen name="platz/[id]" options={{ title: 'Angelplatz' }} />
+        <Stack.Screen name="auswertung" options={{ title: 'Erfolgsauswertung' }} />
       </Stack>
     </>
   );

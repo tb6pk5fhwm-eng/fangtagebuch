@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import Stack from 'expo-router/stack';
 import MapView, { Marker } from 'react-native-maps';
-import { fotoDatei, loescheFang, useFaenge } from '../../lib/speicher';
+import { fotoDatei, loescheFang, useFaenge, usePlaetze } from '../../lib/speicher';
+import { platzFuer } from '../../lib/plaetze';
 import { beaufort, trendText, wetterFuerFang, windrichtung } from '../../lib/wetter';
 import { datumText, zahl } from '../../lib/typen';
 import { bissIndex, mondphase } from '../../lib/mond';
@@ -17,6 +18,7 @@ export default function FangDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const fang = useFaenge().find((f) => f.id === id);
   const tiefenkarten = useTiefenkarten();
+  const plaetze = usePlaetze();
   const [laedt, setLaedt] = useState(false);
   const [fehler, setFehler] = useState(false);
 
@@ -67,6 +69,14 @@ export default function FangDetail() {
         <Zeile titel="Köder" wert={fang.koeder} />
         <Zeile titel="Methode" wert={fang.methode} />
         <Zeile titel="Gewässer" wert={fang.gewaesser} />
+        {(() => {
+          const platz = platzFuer(plaetze, fang.lat, fang.lon);
+          return platz ? (
+            <Pressable onPress={() => router.push(`/platz/${platz.id}`)}>
+              <Zeile titel="Angelplatz" wert={`📍 ${platz.name} ›`} />
+            </Pressable>
+          ) : null;
+        })()}
         <Zeile titel="Zeitpunkt" wert={datumText(fang.datum)} />
         {tiefe && <Zeile titel="Wassertiefe (Deeper)" wert={`ca. ${zahl(tiefe.tiefe, 1)} m`} />}
         <Zeile titel="Mondphase" wert={`${mond.symbol} ${mond.name} (Biss-Index: ${bissIndex(mond).text})`} />

@@ -1,7 +1,7 @@
 import * as Sharing from 'expo-sharing';
 import { Directory, File, Paths } from 'expo-file-system';
-import { alleFaenge, alleSchneidertage, fotoDatei, speichereViele, speichereVieleSchneidertage } from './speicher';
-import type { Fang, Schneidertag } from './typen';
+import { alleFaenge, allePlaetze, alleSchneidertage, fotoDatei, speichereViele, speichereVielePlaetze, speichereVieleSchneidertage } from './speicher';
+import type { Angelplatz, Fang, Schneidertag } from './typen';
 
 /*
  * Sicherung im selben Format wie die Web-App:
@@ -15,6 +15,7 @@ type Sicherung = {
   erstellt?: string;
   faenge: Fang[];
   schneidertage?: Schneidertag[];
+  angelplaetze?: Angelplatz[];
   fotos?: { id: string; fangId: string; daten: string }[];
 };
 
@@ -31,7 +32,7 @@ async function sicherungErstellen(): Promise<string> {
     }
   }
   const daten: Sicherung = {
-    app: 'fangtagebuch', version: 1, erstellt: new Date().toISOString(), faenge, schneidertage: alleSchneidertage(), fotos,
+    app: 'fangtagebuch', version: 1, erstellt: new Date().toISOString(), faenge, schneidertage: alleSchneidertage(), angelplaetze: allePlaetze(), fotos,
   };
   return JSON.stringify(daten);
 }
@@ -68,6 +69,7 @@ export function sicherungEinspielen(text: string): number {
   const faenge = daten.faenge.map((f) => ({ ...f, fotoIds: (f.fotoIds ?? []).map(neuerFotoName) }));
   speichereViele(faenge);
   if (daten.schneidertage?.length) speichereVieleSchneidertage(daten.schneidertage);
+  if (daten.angelplaetze?.length) speichereVielePlaetze(daten.angelplaetze);
   return faenge.length;
 }
 

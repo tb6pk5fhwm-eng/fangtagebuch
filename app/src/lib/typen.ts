@@ -43,6 +43,16 @@ export type Schneidertag = {
   wetter: Wetter | null;
 };
 
+/** Ein gespeicherter Angelplatz (Spot). Fänge im Umkreis werden ihm automatisch zugeordnet. */
+export type Angelplatz = {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  notiz: string;
+  erstellt: string; // ISO-Zeit
+};
+
 export const FISCHARTEN = [
   'Hecht', 'Zander', 'Barsch', 'Karpfen', 'Schleie', 'Brasse', 'Rotauge', 'Aal', 'Wels',
   'Forelle', 'Bachforelle', 'Regenbogenforelle', 'Äsche', 'Döbel', 'Rapfen', 'Dorsch',

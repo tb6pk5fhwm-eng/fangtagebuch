@@ -4,6 +4,8 @@ import * as Location from 'expo-location';
 import { useEinstellung, useFaenge } from '../../lib/speicher';
 import { BUNDESLAENDER, inSchonzeit, regelFuer, type Land } from '../../lib/schonzeiten';
 import { tagesprognose, uhrzeit, type ArtPrognose } from '../../lib/prognose';
+import { ladeVorhersage, tageswetter, type Stunde, type Tageswetter } from '../../lib/vorhersage';
+import { beaufort, windrichtung } from '../../lib/wetter';
 import { FARBEN, zahl } from '../../lib/typen';
 import { Box, Hinweis, Zeile } from '../../components/Ui';
 
@@ -14,6 +16,7 @@ export default function Heute() {
   const [versatz, setVersatz] = useState(0); // Tage ab heute
   const [ort, setOrt] = useState<{ lat: number; lon: number; quelle: string } | null>(null);
   const [offen, setOffen] = useState<string | null>(null);
+  const [vorhersage, setVorhersage] = useState<Stunde[] | 'laedt' | 'fehler'>('laedt');
   const bundesland = useEinstellung('bundesland');
   const land = BUNDESLAENDER.find((l) => l.name === bundesland);
 
@@ -34,6 +37,12 @@ export default function Heute() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!ort) return;
+    setVorhersage('laedt');
+    ladeVorhersage(ort.lat, ort.lon).then(setVorhersage, () => setVorhersage('fehler'));
+  }, [ort]);
 
   const datum = useMemo(() => {
     const d = new Date();
@@ -70,6 +79,8 @@ export default function Heute() {
         <Hinweis>Zeiten für {ort ? ort.quelle : '…'}.</Hinweis>
       </Box>
 
+      <WetterBox vorhersage={vorhersage} datum={datum} />
+
       <Text style={s.ueberschrift}>Beste Chancen</Text>
       {p.arten.map((a) => (
         <ArtKarte key={a.fischart} art={a} land={land} datum={datum} offen={offen === a.fischart} onPress={() => setOffen(offen === a.fischart ? null : a.fischart)} />
@@ -81,6 +92,45 @@ export default function Heute() {
         Mindestmaße unterscheiden sich je Bundesland und Gewässer, bitte immer selbst prüfen.
       </Hinweis>
     </ScrollView>
+  );
+}
+
+function WetterBox({ vorhersage, datum }: { vorhersage: Stunde[] | 'laedt' | 'fehler'; datum: Date }) {
+  if (vorhersage === 'laedt') return <Box titel="Wetter"><Hinweis>Vorhersage wird geladen …</Hinweis></Box>;
+  if (vorhersage === 'fehler') return <Box titel="Wetter"><Hinweis>Keine Vorhersage (kein Internet?).</Hinweis></Box>;
+  const w: Tageswetter | null = tageswetter(vorhersage, datum);
+  if (!w) return <Box titel="Wetter"><Hinweis>Für diesen Tag gibt es noch keine Vorhersage.</Hinweis></Box>;
+  const aenderung = w.druckAenderung;
+  const pfeil = aenderung == null ? '' : aenderung > 1 ? '↑' : aenderung < -1 ? '↓' : '→';
+  const farbe = w.bewertung > 0 ? '#1a7f37' : w.bewertung < 0 ? FARBEN.rot : FARBEN.grau;
+  // alle 3 Stunden von 3 bis 21 Uhr
+  const auswahl = w.stunden.filter((st) => st.zeit.getHours() % 3 === 0 && st.zeit.getHours() >= 3);
+  return (
+    <Box titel="Wetter">
+      <Zeile erste titel="🌡️ Temperatur" wert={`${zahl(w.tempMin) ?? '–'} bis ${zahl(w.tempMax) ?? '–'} °C`} />
+      <Zeile
+        titel="🧭 Luftdruck"
+        wert={w.druckMorgens != null ? `${pfeil} ${zahl(w.druckMorgens)} → ${zahl(w.druckAbends)} hPa` : null}
+      />
+      <Zeile
+        titel="💨 Wind"
+        wert={w.windMittel != null ? `${windrichtung(w.windrichtungGrad)} ${zahl(w.windMittel)} km/h (Bft ${beaufort(w.windMittel)}), Böen ${zahl(w.boeenMax)}` : null}
+      />
+      <Zeile titel="🌧️ Regenrisiko" wert={w.regenMax != null ? `bis ${zahl(w.regenMax)} %` : null} />
+      <Text style={[s.wetterHinweis, { color: farbe }]}>{w.hinweis}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 6 }}>
+        {auswahl.map((st) => (
+          <View key={st.zeit.getTime()} style={s.stunde}>
+            <Text style={s.stundeZeit}>{String(st.zeit.getHours()).padStart(2, '0')} Uhr</Text>
+            <Text style={s.stundeWert}>{zahl(st.temperaturC) ?? '–'}°</Text>
+            <Text style={s.stundeKlein}>{windrichtung(st.windrichtungGrad)} {zahl(st.windKmh) ?? '–'}</Text>
+            <Text style={s.stundeKlein}>{zahl(st.luftdruckHpa) ?? '–'} hPa</Text>
+            <Text style={s.stundeKlein}>💧 {zahl(st.regenProzent) ?? '–'} %</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <Hinweis>Wind in km/h. Faustregeln, keine Garantie.</Hinweis>
+    </Box>
   );
 }
 
@@ -148,4 +198,9 @@ const s = StyleSheet.create({
   zeitText: { color: FARBEN.blau, fontSize: 14, fontWeight: '500' },
   tipp: { fontSize: 15 },
   klein: { fontSize: 12, color: FARBEN.grau, marginTop: 4 },
+  wetterHinweis: { fontSize: 14, fontWeight: '600', marginTop: 6 },
+  stunde: { backgroundColor: FARBEN.hell, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', minWidth: 74 },
+  stundeZeit: { fontSize: 12, color: FARBEN.grau },
+  stundeWert: { fontSize: 17, fontWeight: '600', color: FARBEN.blau },
+  stundeKlein: { fontSize: 11, color: FARBEN.grau },
 });

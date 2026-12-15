@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polygon, type MapType } from 'react-native-maps';
 import { router } from 'expo-router';
-import { useFaenge } from '../../lib/speicher';
+import { speicherePlatz, useFaenge, usePlaetze } from '../../lib/speicher';
 import { kachelnFuerBereich, tiefeAn, tiefenFarbe, useTiefenkarten, type Bereich } from '../../lib/tiefenkarte';
-import { FARBEN, datumText, masseText, zahl } from '../../lib/typen';
+import { FARBEN, datumText, masseText, neueId, zahl } from '../../lib/typen';
 
 export default function Karte() {
   const faenge = useFaenge();
   const karten = useTiefenkarten();
+  const plaetze = usePlaetze();
   const mitOrt = faenge.filter((f) => f.lat != null && f.lon != null);
   const [kartentyp, setKartentyp] = useState<MapType>('standard');
   const [zeigeTiefe, setZeigeTiefe] = useState(true);
@@ -18,6 +19,7 @@ export default function Karte() {
   const start = useMemo<Bereich>(() => {
     const punkte: [number, number][] = [
       ...mitOrt.map((f) => [f.lat as number, f.lon as number] as [number, number]),
+      ...plaetze.map((p) => [p.lat, p.lon] as [number, number]),
       ...karten.flatMap((k) => k.zellen.filter((_, i) => i % 50 === 0).map((z) => [z[0], z[1]] as [number, number])),
     ];
     if (punkte.length === 0) return { latitude: 51.2, longitude: 10.4, latitudeDelta: 8, longitudeDelta: 8 };
@@ -32,9 +34,16 @@ export default function Karte() {
     };
     // nur beim ersten Anzeigen bzw. wenn Daten dazukommen
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mitOrt.length, karten.length]);
+  }, [mitOrt.length, karten.length, plaetze.length]);
 
   const [bereich, setBereich] = useState<Bereich>(start);
+
+  function platzAnlegen(lat: number, lon: number) {
+    Alert.prompt('Neuer Angelplatz', 'Wie soll der Platz heißen?', (name) => {
+      if (!name?.trim()) return;
+      speicherePlatz({ id: neueId(), name: name.trim(), lat, lon, notiz: '', erstellt: new Date().toISOString() });
+    }, 'plain-text');
+  }
   const maxTiefe = Math.max(1, ...karten.map((k) => k.maxTiefe));
   const kacheln = useMemo(
     () => (zeigeTiefe && karten.length ? kachelnFuerBereich(karten, bereich) : []),
@@ -49,6 +58,7 @@ export default function Karte() {
         mapType={kartentyp}
         showsUserLocation
         onRegionChangeComplete={(r) => setBereich(r)}
+        onLongPress={(e) => platzAnlegen(e.nativeEvent.coordinate.latitude, e.nativeEvent.coordinate.longitude)}
         onPress={(e) => {
           if (!zeigeTiefe || karten.length === 0) return;
           const { latitude, longitude } = e.nativeEvent.coordinate;
@@ -67,6 +77,16 @@ export default function Karte() {
             ]}
             fillColor={tiefenFarbe(k.tiefe, maxTiefe)}
             strokeWidth={0}
+          />
+        ))}
+        {plaetze.map((p) => (
+          <Marker
+            key={`platz-${p.id}`}
+            coordinate={{ latitude: p.lat, longitude: p.lon }}
+            title={`📍 ${p.name}`}
+            description="Antippen für Details"
+            pinColor="green"
+            onCalloutPress={() => router.push(`/platz/${p.id}`)}
           />
         ))}
         {mitOrt.map((f) => (
@@ -90,6 +110,12 @@ export default function Karte() {
           </Pressable>
         )}
       </View>
+
+      {plaetze.length === 0 && !(zeigeTiefe && karten.length > 0) && (
+        <View style={s.legende}>
+          <Text style={s.legendeTitel}>Tipp: Finger lange auf die Karte drücken, um einen Angelplatz zu speichern.</Text>
+        </View>
+      )}
 
       {zeigeTiefe && karten.length > 0 && (
         <View style={s.legende}>
